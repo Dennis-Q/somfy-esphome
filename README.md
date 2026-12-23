@@ -183,7 +183,10 @@ Each `somfy:` entry keeps its rolling code in the ESPHome preferences. Two optio
   one flash write per command.
 
 On an ESP8266, ESPHome keeps preferences in RTC memory unless `restore_from_flash: true` is set under `esp8266:`.
-RTC memory survives a reboot but not a power cut, so set it there.
+RTC memory survives a reboot but not a power cut, so set it there. On a device that is already running, the code
+in RTC memory is not moved to flash: note the current code first (the `get_code()` sensor below, or `Code:` in the
+log at boot) and set `initial_code` to it, or a bit higher, when you add `restore_from_flash: true`. If flash
+already holds an older code, `initial_code` is ignored; use `somfy.set_code` instead.
 
 ```yaml
 somfy:
@@ -211,6 +214,6 @@ cover:
     name: "Somfy cover 1"
     optimistic: true
     open_action:
-      - somfy.send_command: {id: remote_1, command: UP}
+      - somfy.send_command: {id: remote_1, command: UP, repeat: 4}
       - component.update: remote_1_code
 ```

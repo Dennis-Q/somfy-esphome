@@ -26,18 +26,22 @@ void SomfyComponent::setup() {
   this->preferences_ = global_preferences->make_preference<uint16_t>(type);
   if (!this->preferences_.load(&this->code_) && this->has_initial_code_) {
     // Nothing stored yet (first boot): start at the configured code and write it to flash right away
-    ESP_LOGW(TAG, "Somfy %06" PRIX32 ": no stored code, starting at %" PRIu16, this->address_, this->initial_code_);
+    ESP_LOGI(TAG, "Somfy %06" PRIX32 ": no stored code, starting at %" PRIu16, this->address_, this->initial_code_);
     this->code_ = this->initial_code_;
     this->save_code_(true);
   }
 }
 
 void SomfyComponent::save_code_(bool sync) {
-  this->preferences_.save(&this->code_);
+  // A failed write is logged but the command is still sent: a blind that stops responding is worse than a few
+  // ignored commands after a reboot until the code has passed the ones the motor has seen
+  if (!this->preferences_.save(&this->code_)) {
+    ESP_LOGW(TAG, "Somfy %06" PRIX32 ": saving code %" PRIu16 " failed", this->address_, this->code_);
+  }
   // Preferences are normally written to flash every flash_write_interval (default 1 min); a power cut
   // before that would make the next commands reuse codes the motor has already seen, which it ignores
-  if (sync) {
-    global_preferences->sync();
+  if (sync && !global_preferences->sync()) {
+    ESP_LOGW(TAG, "Somfy %06" PRIX32 ": writing code %" PRIu16 " to flash failed", this->address_, this->code_);
   }
 }
 
